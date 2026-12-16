@@ -5,7 +5,7 @@ import { ctx, S, api, hasAPI, activeTarget, horseName, isDrawerOpen, closeDrawer
 import { initDeps, engine, fitModel } from "./deps.js";
 import { renderProgress, renderPairs, renderMissing, buildStableShell, renderStableList } from "./sections.js";
 import { openManual, openRecordFoal } from "./drawers.js";
-import { quickAdd, onCaptureEvent, renderQueueIndicator, openQueueDrawer, refreshQueue } from "./queue.js";
+import { quickAdd, onCaptureEvent, renderQueueIndicator, openQueueDrawer, refreshQueue, getJobs } from "./queue.js";
 import { uniqueHolders } from "./unique.js";
 import { openSettings, applyOverlay, undoWithToast, MOD } from "./settings.js";
 
@@ -94,6 +94,14 @@ function setPill(on) {
   if (hasAPI("setCompact")) api().setCompact(on);
 }
 
+// ---------- quit ----------
+async function quitApp() {
+  const busy = getJobs().filter((j) => j.status === "parsing" || j.status === "capturing").length;
+  if (busy && !confirm(`${busy} capture${busy > 1 ? "s are" : " is"} still being read. Quit anyway?`)) return;
+  if (hasAPI("quit")) await api().quit();
+  else window.close();
+}
+
 // ---------- breeding-now banner ----------
 let notifiedFor = null;
 function renderBanner() {
@@ -149,13 +157,15 @@ function buildLayout() {
     h("button#queue-ind.qind", { type: "button", hidden: true, on: { click: openQueueDrawer } }),
     h("button.ibtn.cap", { type: "button", title: "Capture from game (default capture mode)", "aria-label": "Capture", on: { click: () => quickAdd(settings().captureMode || "horse") } }, icon("camera", 18)),
     h("button.ibtn", { type: "button", title: "Collapse to pill", "aria-label": "Collapse to pill", on: { click: () => setPill(true) } }, icon("pill", 16)),
-    h("button.ibtn", { type: "button", title: "Settings", "aria-label": "Settings", on: { click: openSettings } }, icon("gear", 17))
+    h("button.ibtn", { type: "button", title: "Settings", "aria-label": "Settings", on: { click: openSettings } }, icon("gear", 17)),
+    h("button.ibtn.quit", { type: "button", title: "Quit Horse Life Auto", "aria-label": "Quit", on: { click: quitApp } }, icon("x", 16))
   );
   const pill = h(
     "div.pillbar",
     h("div#pill-info.pill-info"),
     h("button.ibtn", { type: "button", title: "Add horse from screen", "aria-label": "Add horse from screen", on: { click: () => quickAdd("horse") } }, icon("plus", 15)),
-    h("button.ibtn", { type: "button", title: "Expand", "aria-label": "Expand overlay", on: { click: () => setPill(false) } }, icon("expand", 15))
+    h("button.ibtn", { type: "button", title: "Expand", "aria-label": "Expand overlay", on: { click: () => setPill(false) } }, icon("expand", 15)),
+    h("button.ibtn.quit", { type: "button", title: "Quit Horse Life Auto", "aria-label": "Quit", on: { click: quitApp } }, icon("x", 14))
   );
   const main = h(
     "main.main",

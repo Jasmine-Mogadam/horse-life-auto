@@ -21,9 +21,13 @@ function start() {
   child.stdin.on("error", () => {});
   child.on("exit", (code) => {
     child = null;
-    if (!restarting) {
-      console.log(`[watch] Electron exited (${code}). Waiting for changes...`);
+    if (restarting) return;
+    if (code === 0) {
+      // Quit on purpose (e.g. the overlay's close button): stop the dev watcher too.
+      console.log("[watch] Electron quit. Bye.");
+      process.exit(0);
     }
+    console.log(`[watch] Electron exited (${code}). Waiting for changes...`);
   });
 }
 

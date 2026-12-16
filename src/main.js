@@ -297,5 +297,10 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
   app.on("will-quit", () => globalShortcut.unregisterAll());
+  // Kill any running `claude -p` parses so quitting never leaves orphaned processes.
+  app.on("before-quit", () => {
+    for (const c of parseCtls.values()) c.abort();
+    parseCtls.clear();
+  });
   app.on("window-all-closed", () => app.quit());
 }

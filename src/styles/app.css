@@ -85,6 +85,7 @@ button { cursor: pointer; }
 .ibtn:active { transform: translateY(1px); }
 .ibtn.cap { background: var(--cream); color: var(--purple2); width: 38px; height: 34px; box-shadow: 0 3px 0 rgba(80, 30, 120, 0.8); }
 .ibtn.cap:hover { background: #fff; }
+.ibtn.quit:hover { background: #e2445c; color: #fff; }
 .sec .ibtn, .drawer .ibtn, .banner .ibtn { background: var(--bg3); width: 26px; height: 26px; border-radius: 8px; }
 
 /* ---------- pill mode ---------- */
