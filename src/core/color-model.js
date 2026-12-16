@@ -4,26 +4,32 @@
 //   exactly 5 ranked outcomes, then the two parents. With identical parents the parent is rank 1.
 //   Players only ever get ranks 1-3 in practice; ranks 4-5 are "statistically impossible"; parents have a flat chance.
 //
-// Current best model (empirical; evidence in research/scoreboard.md and research/b1_fit.py):
-//   1. Mix point = 0.8 x a + 0.2 x b (alpha = 0.2):
-//        a. "power mean": per channel ((a^p + b^p) / 2)^(1/p) with p = 0.35. This pulls toward the darker parent.
-//        b. "HSV vector mean": hue/saturation from the saturation-weighted average of the parents' hue vectors
-//           (opposite hues cancel toward grey); V = power mean of the parents' V with exponent pv = 0.25.
-//      No closed form fits the inferred mix points much better (research/tstar_all.py); this is an empirical fit.
-//   2. Rank every palette color by a weighted distance in x^q space (q = 0.75, weights R 1, G 3, B 1).
-//      With x^0.7 and these weights, every tool row has some mix point whose 5 nearest colors are exactly the
-//      observed 5 (158/160 slots, 146 in order), so the metric looks right; the mixing rule is the weak part.
+// Current best model, mix "quad" (research/cloud-log.md, research/cloud_final.py):
+//   1. Mix point, computed in the metric's own space u = x^Q (Q = mixQ = 0.7, per channel):
+//        u, v = parents^Q;  d = u - v
+//        t_c^Q = (u_c + v_c) / 2 + sum_k K[k][c] * f_k,   f = (dR^2, dG^2, dB^2, dR*dG, dG*dB, dR*dB)
+//      That is the mean in x^0.7 space plus a second-order, cross-channel term that depends only on how the
+//      parents differ. K is fitted by least squares to the inferred mix points (tool rows + sheet pairs).
+//      The diagonal terms act like a dark-biased power mean. The main cross terms (dR*dG on R, dG*dB on B) push
+//      R/B up and G down when G moves against R or B. That is why Cyan+Ruby, Sun+Iris and Butter+Iris land
+//      on mauve, while Iris+Lime and Sun+Navy (G moving with R, and darker) stay grey.
+//      Leave-one-batch-out CV on the 46 tool rows: 191/230 slots in the predicted 5, 109/138 top-3 set.
+//      The previous "blend" model scored about 73% / 70%. This is an empirical fit, not the game's literal code.
+//   2. Rank every palette color by a weighted distance in x^q space (q = 0.7, weights R 1, G 3, B 1).
+//      LP check (research/cloud_metric_lp.py): this metric has an exact mix point for 40 of the 46 tool rows in
+//      order (43 as a set), clearly better than any other metric tried.
 //      Parents are ordinary candidates in the ranking (batch-02: Surf + Canopy ranks both parents 1-2).
 //   3. Ranks 1..k (k = 5) get topWeights (heavily concentrated on 1-3); each parent gets a flat parentP.
-// The 5-color set usually matches; the order among near-ties often doesn't (no simple metric fixes both of
-// the identical-parent rows; see research/b1_identical2.py).
+// The older rules are still available: mix "blend" (0.8 x power mean + 0.2 x HSV vector point) and "pow".
 
 /** @typedef {import("./schema.js").Color} Color */
 /** @typedef {import("./schema.js").ColorObservation} ColorObservation */
 
 /**
  * @typedef {Object} ModelParams
- * @property {"pow"|"blend"} mix    mixing rule ("pow" = power mean only)
+ * @property {"quad"|"pow"|"blend"} mix  mixing rule ("quad" = x^mixQ mean + quadratic difference term K)
+ * @property {number} [mixQ]      exponent of the space the "quad" rule mixes in
+ * @property {number[][]} [K]     "quad" coefficients: 6 rows (dR^2, dG^2, dB^2, dRdG, dGdB, dRdB) x 3 cols (R, G, B)
  * @property {number} p             power-mean exponent used to mix the parents (1 = plain RGB mean)
  * @property {number} alpha         weight of the HSV-vector point in the blend (0 = pure power mean)
  * @property {number} sgain         multiplier on the vector-averaged saturation
@@ -39,13 +45,24 @@
 
 /** @type {ModelParams} */
 export const DEFAULT_PARAMS = Object.freeze({
-  mix: "blend",
+  mix: "quad",
+  mixQ: 0.7,
+  // research/cloud_final.py (tool rows w=5, sheet-updated w=2, sheet-outdated w=0.5; ridge 1e-2)
+  K: [
+    [-0.000226078, 0.000337469, -0.000173239],
+    [0.000501078, -0.00151307, 0.00137373],
+    [0.000289324, 0.000391126, -0.000712873],
+    [-0.00348348, -0.000846193, 0.000768846],
+    [0.000819873, -0.000671546, -0.00234929],
+    [-0.00172956, -0.000223881, -0.00104035],
+  ],
+  // parameters of the older "blend" / "pow" rules (unused by "quad")
   p: 0.35,
   alpha: 0.2,
   sgain: 1,
   pv: 0.25,
   sat: 0,
-  q: 0.75,
+  q: 0.7,
   w: [1, 3, 1],
   k: 5,
   topWeights: [0.45, 0.3, 0.2, 0.03, 0.02],
@@ -58,7 +75,13 @@ export const DEFAULT_PARAMS = Object.freeze({
 let params = cloneParams(DEFAULT_PARAMS);
 
 function cloneParams(p) {
-  return { ...p, w: [...p.w], topWeights: [...p.topWeights], nonBreedable: [...(p.nonBreedable || [])] };
+  return {
+    ...p,
+    w: [...p.w],
+    topWeights: [...p.topWeights],
+    nonBreedable: [...(p.nonBreedable || [])],
+    K: (p.K || DEFAULT_PARAMS.K).map((r) => [...r]),
+  };
 }
 
 export function setParams(next) {
@@ -133,6 +156,7 @@ export function hsvToRgb(h, s, v) {
 
 /** Mix point (RGB, 0..255) for two palette indices. */
 function mixTarget(c, a, b, P) {
+  if (P.mix === "quad") return quadMix(c, a, b, P);
   const pm = [0, 0, 0];
   for (let ch = 0; ch < 3; ch++) {
     const x = c.rgb[a * 3 + ch];
@@ -153,6 +177,23 @@ function mixTarget(c, a, b, P) {
   const v = P.pv != null ? ((v1 ** P.pv + v2 ** P.pv) / 2) ** (1 / P.pv) : Math.max(pm[0], pm[1], pm[2]) / 255;
   const hs = hsvToRgb(h, s, v);
   return satBoost(pm.map((x, ch) => Math.max(0.5, alpha * hs[ch] + (1 - alpha) * x)), P.sat);
+}
+
+/** "quad" rule: mean in x^Q space plus a quadratic form of the parents' difference (see the header). */
+function quadMix(c, a, b, P) {
+  const Q = P.mixQ ?? 0.7;
+  const K = P.K || DEFAULT_PARAMS.K;
+  const u = [0, 1, 2].map((ch) => c.rgb[a * 3 + ch] ** Q);
+  const v = [0, 1, 2].map((ch) => c.rgb[b * 3 + ch] ** Q);
+  const d = u.map((x, ch) => x - v[ch]);
+  const f = [d[0] * d[0], d[1] * d[1], d[2] * d[2], d[0] * d[1], d[1] * d[2], d[0] * d[2]];
+  const lo = 0.5 ** Q;
+  const hi = 255 ** Q;
+  return [0, 1, 2].map((ch) => {
+    let t = (u[ch] + v[ch]) / 2;
+    for (let k = 0; k < 6; k++) t += K[k][ch] * f[k];
+    return Math.min(hi, Math.max(lo, t)) ** (1 / Q);
+  });
 }
 
 function satBoost(t, sat) {
@@ -279,7 +320,10 @@ export function evaluate(observations, palette, p = params) {
     const five = observedFive(o).map((x) => lookup(c, x)).filter((i) => i >= 0);
     if (!want.length && !five.length) continue;
     const ranked = rankIdx(c, a, b, P, palette, ex);
-    const top3 = new Set(ranked.slice(0, 3).map((r) => r.index));
+    // Sheet (foal) rows list the top 3 and usually leave the parents out, so parents are removed from the
+    // ranking before taking the first 3 (coordinator's protocol, research/cloud-log.md).
+    const pool = o.source === "foal" ? ranked.filter((r) => r.index !== a && r.index !== b) : ranked;
+    const top3 = new Set(pool.slice(0, 3).map((r) => r.index));
     const top5 = new Set(ranked.slice(0, P.k).map((r) => r.index));
     const w = o.source === "tool" ? o.weight ?? 5 : 1;
     for (const i of want) {

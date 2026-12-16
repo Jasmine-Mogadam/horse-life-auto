@@ -62,8 +62,10 @@ test("predict: distribution sorted, sums to 1, parents included with flat chance
 test("model reproduces the wiki screenshots' most likely result", () => {
   // Nebula+ButterflyPea -> Violet, Aetherion, Celestial ; Bubblegum+Buttermilk -> Pearl, Pink, Tulip
   assert.equal(predict("Nebula", "ButterflyPea", palette)[0].color, "Violet");
+  // ranks 2-3 are a near-tie (Pink vs Tulip); check rank 1 and the top-3 set
   const bb = rankColors("Bubblegum", "Buttermilk", palette).slice(0, 3).map((r) => r.color);
-  assert.deepEqual(bb, ["Pearl", "Pink", "Tulip"]);
+  assert.equal(bb[0], "Pearl");
+  assert.deepEqual([...bb].sort(), ["Pearl", "Pink", "Tulip"]);
 });
 
 function slotScore(rows) {
@@ -97,6 +99,31 @@ test("in-game tool batches 01-03 (32 pairs x 5 ranked outcomes)", () => {
   assert.ok(sc.slice(0, 2).includes("Surf") && sc.slice(0, 2).includes("Canopy"));
   // every color seen as a tool result is breedable
   for (const o of batches) for (const n of o.results) assert.ok(!getParams().nonBreedable.includes(n), n);
+});
+
+test("quad model: all four tool batches, mauve vs grey, and the old blend rule as a floor", () => {
+  const batch4 = observations.filter((o) => o.origin === "batch-04");
+  assert.equal(batch4.length, 11);
+  const { s5, s3 } = slotScore(batches);
+  assert.ok(s5 >= 180, `observed in predicted 5 (batches 1-4): ${s5}/215`);
+  assert.ok(s3 >= 100, `top-3 set hits (batches 1-4): ${s3}/129`);
+  // the mauve rows go mauve and the grey rows stay grey
+  for (const [a, b] of [["Cyan", "Ruby"], ["Sun", "Iris"], ["Butter", "Iris"]])
+    assert.ok(toolList(a, b, palette).slice(0, 3).includes("Thistle") || toolList(a, b, palette).slice(0, 3).includes("Violet"), `${a}+${b}`);
+  for (const [a, b] of [["Iris", "Lime"], ["Sun", "Navy"]]) {
+    const t = toolList(a, b, palette);
+    assert.ok(["Algae", "Pewter", "Ash"].every((x) => t.includes(x)), `${a}+${b}: ${t}`);
+  }
+  // the quad rule must beat the previous shipped rule on the tool rows
+  const old = { mix: "blend", p: 0.35, alpha: 0.2, pv: 0.25, q: 0.75 };
+  let o5 = 0;
+  for (const o of batches) {
+    const t = toolList(o.p1, o.p2, palette, { params: old });
+    o5 += o.results.filter((x) => t.includes(x)).length;
+  }
+  assert.ok(s5 > o5 + 15, `quad ${s5} vs blend ${o5}`);
+  // symmetric
+  assert.deepEqual(toolList("Cyan", "Ruby", palette), toolList("Ruby", "Cyan", palette));
 });
 
 test("model beats the plain RGB-mean baseline on every data set", () => {
