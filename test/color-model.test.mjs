@@ -77,13 +77,13 @@ function slotScore(rows) {
   return { s5, s3 };
 }
 
-test("in-game tool batches 01-03 (32 pairs x 5 ranked outcomes)", () => {
+test("in-game tool batches 01-04 (43 pairs x 5 ranked outcomes)", () => {
   assert.equal(batch1.length, 12);
   assert.equal(batch2.length, 10);
   assert.equal(batch3.length, 10);
   const { s5, s3 } = slotScore(batches);
-  assert.ok(s5 >= 110, `observed in predicted 5: ${s5}/160`);
-  assert.ok(s3 >= 62, `top-3 set hits: ${s3}/96`);
+  assert.ok(s5 >= 205, `observed in predicted 5: ${s5}/215`);
+  assert.ok(s3 >= 122, `top-3 set hits: ${s3}/129`);
   // the mix is symmetric (batch-03: Navy + Evergreen == Evergreen + Navy)
   assert.deepEqual(toolList("Navy", "Evergreen", palette), toolList("Evergreen", "Navy", palette));
   // identical parents: parent is rank 1 and the 5-color set is (mostly) reproduced
@@ -101,7 +101,7 @@ test("in-game tool batches 01-03 (32 pairs x 5 ranked outcomes)", () => {
 
 test("model beats the plain RGB-mean baseline on every data set", () => {
   const rgb = { mix: "pow", p: 1, q: 1, w: [1, 1, 1], nonBreedable: [] };
-  for (const [name, set, floor] of [["ordered (legacy+wiki)", ordered, 0.72], ["sheet updated", sheetUpdated, 0.68]]) {
+  for (const [name, set, floor] of [["ordered (legacy+wiki)", ordered, 0.72], ["sheet updated", sheetUpdated, 0.88]]) {
     const m = evaluate(set, palette);
     const base = evaluate(set, palette, rgb);
     assert.ok(m.rate >= floor, `${name}: top-3 hit ${m.rate.toFixed(3)} < ${floor}`);
