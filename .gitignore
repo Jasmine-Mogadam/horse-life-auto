@@ -29,3 +29,12 @@ Thumbs.db
 .vscode/*
 *.swp
 *.swo
+
+# Local screenshots
+test/fixtures/*.png
+
+# Quick-shot batch folder
+quickshots/
+research/raw/
+__pycache__/
+*.pyc

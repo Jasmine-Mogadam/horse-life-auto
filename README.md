@@ -13,7 +13,26 @@ Be warned, the artifacts (things you download to actually run this) are unsigned
 - Horse probability punnet square (best horses to breed)
 - Add horse by image (game screenshots)
 
-## Installation
+## Overlay, hotkeys & screen capture
+
+The app runs as a compact always-on-top panel that floats over Roblox, including fullscreen Roblox on macOS. Drag it by its header, resize it from the edges, and dock it to the left or right edge of the Roblox window (or the screen) in Settings. Its size and position are remembered between runs.
+
+| Default hotkey | Action |
+|---|---|
+| `Alt+H` (`Option+H` on Mac) | Show/hide the overlay |
+| `Alt+C` | Capture the Roblox window and auto-fill the horse with Claude |
+| `Alt+T` | Toggle click-through. While it's on, clicks pass through to the game. Press it again to get the overlay back. |
+
+You can change the hotkeys in Settings.
+
+**Auto-fill from screenshots** uses your local [Claude Code](https://claude.com/claude-code) CLI (`claude -p`), so you need Claude Code installed and logged in. The app finds `claude` on your login-shell `PATH` or in `~/.local/bin/claude`. You can also set the path in Settings. Claude only gets permission to read the one screenshot. Screenshots are saved in the app data folder under `captures/` (only the last 50 are kept).
+
+Your data is stored in `state.json` in the app data folder, with `state.backup.json` as a backup. On macOS that folder is `~/Library/Application Support/horse-life-auto/`, and on Windows it's `%APPDATA%\horse-life-auto\`. On first run, the app imports the old `horse-info.json` and `color-combos.json`.
+
+### macOS permissions
+
+- **Screen & System Audio Recording** (required for capture): open System Settings → Privacy & Security → Screen & System Audio Recording and enable *Horse Life Auto*. If you're running from source, enable *Electron* or your terminal instead. Then quit and reopen the app.
+- **Accessibility + Automation → System Events** (optional): these let the overlay dock exactly to the Roblox window. Without them, it docks to the edge of the screen.
 
 You can download the latest version for your operating system from the releases page:
 

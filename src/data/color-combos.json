@@ -1,1 +1,116 @@
-[]
+[
+  {
+    "parent1": "Shadow",
+    "parent2": "Cream",
+    "results": [
+      "Otter",
+      "Storm",
+      "Shadow",
+      "Cream"
+    ]
+  },
+  {
+    "parent1": "Canopy",
+    "parent2": "Canopy",
+    "results": [
+      "Pond",
+      "Gunmetal",
+      "Canopy"
+    ]
+  },
+  {
+    "parent1": "Surf",
+    "parent2": "Canopy",
+    "results": [
+      "Canopy",
+      "Surf",
+      "Pond"
+    ]
+  },
+  {
+    "parent1": "Marigold",
+    "parent2": "Canopy",
+    "results": [
+      "Saguaro",
+      "Grove",
+      "Pothos",
+      "Marigold",
+      "Canopy"
+    ]
+  },
+  {
+    "parent1": "Eggplant",
+    "parent2": "Canopy",
+    "results": [
+      "Wool",
+      "Stormrock",
+      "Haunt",
+      "Eggplant",
+      "Canopy"
+    ]
+  },
+  {
+    "parent1": "Cyan",
+    "parent2": "Canopy",
+    "results": [
+      "Caribbean",
+      "Keppel",
+      "Hemlock",
+      "Cyan",
+      "Canopy"
+    ]
+  },
+  {
+    "parent1": "Caribbean",
+    "parent2": "Canopy",
+    "results": [
+      "Viridian",
+      "Capri",
+      "Drift",
+      "Caribbean",
+      "Canopy"
+    ]
+  },
+  {
+    "parent1": "Viridian",
+    "parent2": "Canopy",
+    "results": [
+      "Surf",
+      "Canopy",
+      "Viridian"
+    ]
+  },
+  {
+    "parent1": "Lagoon",
+    "parent2": "Canopy",
+    "results": [
+      "Algae",
+      "Stone",
+      "Bird",
+      "Lagoon",
+      "Canopy"
+    ]
+  },
+  {
+    "parent1": "Ruby",
+    "parent2": "Veil",
+    "results": [
+      "Lipstick",
+      "Flamingo",
+      "Punch",
+      "Ruby",
+      "Veil"
+    ]
+  },
+  {
+    "parent1": "Flamingo",
+    "parent2": "Veil",
+    "results": [
+      "Orchid",
+      "Watermelon",
+      "Worm",
+      "Flamingo",
+      "Veil"
+    ]
+  }
+]

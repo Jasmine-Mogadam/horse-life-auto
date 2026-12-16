@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Color shots</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: transparent; font: 600 12px/1.3 -apple-system, system-ui, sans-serif; color: #f3eefe; user-select: none; }
+      .card { box-sizing: border-box; height: 100%; padding: 10px 12px; border-radius: 14px; background: rgba(30, 24, 52, 0.92); border: 1px solid rgba(179, 136, 255, 0.45); -webkit-app-region: drag; display: flex; flex-direction: column; gap: 8px; }
+      .top { display: flex; align-items: center; gap: 10px; }
+      .n { font-size: 26px; font-weight: 800; color: #c9a7ff; min-width: 34px; text-align: center; }
+      .msg { flex: 1; font-weight: 500; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .msg.ok { color: #8ff0b6; } .msg.err { color: #ff8c9c; }
+      .row { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+      button { flex: 1; border: 0; border-radius: 9px; padding: 7px 0; font: inherit; color: #fff; background: #4a3a78; cursor: pointer; }
+      button:hover { filter: brightness(1.15); }
+      button.primary { background: #8b5cf6; flex: 2; }
+      button.x { flex: 0 0 28px; background: #5b2a3e; }
+      .flash { animation: f 0.35s; } @keyframes f { from { background: rgba(139, 92, 246, 0.95); } }
+    </style>
+  </head>
+  <body>
+    <div class="card" id="card">
+      <div class="top"><div class="n" id="n">0</div><div class="msg" id="msg">Starting…</div></div>
+      <div class="row">
+        <button class="primary" id="shoot" title="Capture the Roblox window">📸 Shot</button>
+        <button id="open" title="Open the quickshots folder">Folder</button>
+        <button id="clear" title="Delete all quick shots">Clear</button>
+        <button class="x" id="quit" title="Quit">✕</button>
+      </div>
+    </div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      $("shoot").onclick = () => shots.shoot();
+      $("open").onclick = () => shots.open();
+      $("clear").onclick = () => confirm("Delete all quick shots?") && shots.clear();
+      $("quit").onclick = () => shots.quit();
+      shots.onStatus((s) => {
+        $("n").textContent = s.count;
+        const m = $("msg");
+        m.textContent = s.text || "";
+        m.title = s.dir;
+        m.className = "msg" + (s.ok ? " ok" : s.error ? " err" : "");
+        if (s.ok) { const c = $("card"); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+      });
+    </script>
+  </body>
+</html>

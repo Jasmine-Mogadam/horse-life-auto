@@ -195,7 +195,7 @@
       "inheritChance": 0.25
     }
   ],
-  "patterm": [
+  "pattern": [
     {
       "name": "Latte Swirl",
       "inheritChance": 0.5

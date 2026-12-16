@@ -7,12 +7,14 @@
   "scripts": {
     "start": "electron .",
     "dev": "node src/electron-watch.js",
+    "color": "electron src/tools/color-shots.js",
     "debug": "node src/electron-watch.js",
     "electron": "electron .",
     "build": "electron-builder build",
     "build:mac": "electron-builder build --mac",
     "build:win": "electron-builder build --win",
-    "build:linux": "electron-builder build --linux"
+    "build:linux": "electron-builder build --linux",
+    "parse-test": "node src/main/claude-parse.js"
   },
   "build": {
     "appId": "com.horselife.auto",
@@ -22,10 +24,15 @@
     },
     "files": [
       "src/**/*",
+      "!src/data/horse-info.json",
       "package.json"
     ],
     "mac": {
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Horse Life Auto reads the Roblox window position (via System Events) to dock next to it.",
+        "LSUIElement": false
+      }
     },
     "win": {
       "target": "nsis"
@@ -33,9 +40,6 @@
     "linux": {
       "target": "AppImage"
     }
-  },
-  "dependencies": {
-    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "chokidar": "^4.0.3",

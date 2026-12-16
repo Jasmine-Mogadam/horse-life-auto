@@ -1,0 +1,26 @@
+{
+ "best": {
+  "mix": "blend",
+  "p": 0.35,
+  "q": 0.75,
+  "w": [
+   0.75,
+   3,
+   1.0
+  ],
+  "alpha": 0.5,
+  "sgain": 0.9,
+  "vfrom": "pm",
+  "sat": 0.1,
+  "nonBreedable": []
+ },
+ "scores": {
+  "top5": 80,
+  "top3": 44,
+  "in8": 90,
+  "inorder": 37,
+  "tau": 0.58,
+  "sheetU": 0.812,
+  "old": 0.737
+ }
+}
