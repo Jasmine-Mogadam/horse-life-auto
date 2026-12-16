@@ -5,6 +5,7 @@ import { h, icon, swatch, colorChip, genderIcon, pct, mount, add } from "./dom.j
 import { ctx, S, activeTarget, horseById, horseName, pairId, settings } from "./ctx.js";
 import { deltaLabel, norm } from "./color-util.js";
 import { openHorseDrawer, openTargetDrawer, openClosest, deleteHorse } from "./drawers.js";
+import { openColorMap } from "./color-map.js";
 import { quickAdd } from "./queue.js";
 import { uniqueText } from "./unique.js";
 import { toast } from "./dom.js";
@@ -22,6 +23,12 @@ function sectionHead(title, ...extra) {
 function emptyTarget() {
   return h("div.empty", h("p", "No target yet. Add the contest horse you want to match."), h("div.row", h("button.btn.primary", { type: "button", on: { click: () => quickAdd("target") } }, icon("target"), "Add target")));
 }
+
+/** Target color that opens the color map. */
+const mapButton = (part, color, cls, ...kids) =>
+  h("button.mapbtn", { type: "button", class: cls, title: `Color map: ${color}`, "aria-label": `${part} ${color}: open color map`, on: { click: () => openColorMap(part) } }, kids);
+/** Covers the rest of a row, so the row keeps its own click next to the map button. */
+const rowButton = (label, onClick) => h("button.rowbtn", { type: "button", title: label, "aria-label": label, on: { click: onClick } });
 
 // ---------- progress ----------
 export function renderProgress(el) {
@@ -41,10 +48,11 @@ export function renderProgress(el) {
     const owner = info.bestHorseId ? horseName(info.bestHorseId) : "";
     rows.append(
       h(
-        "button.prow",
-        { type: "button", class: have ? "ok" : "miss", title: have ? `Owned by ${owner}` : "Show closest horses and pairs", on: { click: () => openClosest("part", p) } },
+        "div.prow",
+        { class: have ? "ok" : "miss" },
+        rowButton(`${p}: ${have ? `owned by ${owner}` : "show closest horses and pairs"}`, () => openClosest("part", p)),
         h("span.pl", shortPart(p)),
-        h("span.pt", swatch(want, { size: "md" }), h("b", want)),
+        mapButton(p, want, "pt", swatch(want, { size: "md" }), h("b", want)),
         h("span.pa", icon("chevron", 12)),
         h("span.pb", closest ? swatch(closest.name, { size: "md" }) : swatch("", { size: "md" }), h("span.pbn", closest ? closest.name : "none", owner ? h("small", owner) : null)),
         h("span.ps", { class: have ? "yes" : "no", "aria-label": have ? "owned" : "missing" }, have ? "✔" : "✖"),
@@ -142,7 +150,7 @@ function pairCard(p, i, target) {
           "div.pp-row",
           { class: want ? "" : "dim" },
           h("span.pl", shortPart(part)),
-          h("span.pw", want ? swatch(want, { size: "sm", title: "Target: " + want }) : h("span.any", "any")),
+          h("span.pw", want ? mapButton(part, want, "", swatch(want, { size: "sm", title: "Target: " + want })) : h("span.any", "any")),
           h("span.pc", dist.length ? dist.map((d) => h("span.pcw", { class: same(d.color, want) ? "hit" : "" }, colorChip(d.color, `${d.color} ${Math.round(d.p * 100)}%`))) : h("small.muted", "unknown parent color"))
         )
       );
@@ -198,11 +206,10 @@ export function renderMissing(el) {
   for (const c of colors) {
     list.append(
       h(
-        "button.miss-row",
-        { type: "button", on: { click: () => openClosest("part", c.part) } },
+        "div.miss-row",
+        rowButton(`${c.part}: show closest horses and pairs`, () => openClosest("part", c.part)),
         h("span.pl", shortPart(c.part)),
-        swatch(c.color, { size: "md" }),
-        h("b", c.color),
+        mapButton(c.part, c.color, "mc", swatch(c.color, { size: "md" }), h("b", c.color)),
         h("span.paths", (c.paths || []).length ? (c.paths || []).slice(0, 2).map((x) => h("span.pth", pathLabel(x))) : h("small.muted", "no known path yet: record color-tool results"))
       )
     );

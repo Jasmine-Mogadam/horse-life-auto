@@ -262,7 +262,7 @@ body.pill .pillbar button { -webkit-app-region: no-drag; border-radius: 999px; }
 /* ---------- missing ---------- */
 .miss { display: grid; gap: 3px; margin-bottom: 6px; }
 .miss-row {
-  display: grid; grid-template-columns: 52px 22px auto minmax(0, 1fr); align-items: center; gap: 6px;
+  display: grid; grid-template-columns: 52px auto minmax(0, 1fr); align-items: center; gap: 6px;
   background: var(--bg3); border: 0; border-radius: var(--r-sm); padding: 4px 6px; text-align: left;
 }
 .miss-row:hover { background: #4b3180; }
@@ -480,3 +480,51 @@ body.clickthrough .hdr { background: linear-gradient(135deg, #475569, #64748b); 
 .lk-c.hit .sw { box-shadow: 0 0 0 1.5px var(--gold); }
 .lk-l { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 800; }
 .lk-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- color map ---------- */
+.prow:not(.dim), .miss-row { position: relative; }
+.rowbtn { position: absolute; inset: 0; border: 0; background: transparent; border-radius: var(--r-sm); }
+.mapbtn { position: relative; border: 0; background: transparent; padding: 0; text-align: left; border-radius: 6px; }
+.mapbtn.pt { display: flex; }
+.mapbtn.mc { display: inline-flex; align-items: center; gap: 6px; }
+.mapbtn:hover .sw { box-shadow: 0 0 0 2px var(--gold); }
+.mapbtn:hover b { text-decoration: underline; }
+.cm-wrap { position: fixed; inset: 0; z-index: 30; background: rgba(5, 0, 15, 0.6); display: grid; place-items: center; padding: 8px; -webkit-app-region: no-drag; }
+.cmap { width: min(100%, 860px); height: min(100%, 780px); display: flex; flex-direction: column; background: #1c1230; border: 2px solid var(--purple); border-radius: var(--r); overflow: hidden; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+.cmap .dr-head { -webkit-app-region: no-drag; }
+.cmap .ibtn { background: var(--bg3); width: 28px; height: 28px; border-radius: 8px; }
+.cm-stage { flex: 1; min-height: 0; position: relative; background: #140c24; }
+.cm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cm-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cm-svg:active { cursor: grabbing; }
+.cm-svg [hidden] { display: none; }
+.cm-lead { stroke: var(--ink2); stroke-width: 0.75; opacity: 0.7; pointer-events: none; }
+.cm-target, .cm-horse, .cm-gz { cursor: pointer; }
+.cm-t-ring { fill: none; stroke: var(--gold); stroke-width: 3; }
+.cm-horse circle { stroke: #fff; stroke-width: 2.5; }
+.cm-horse.on circle { stroke: var(--purple-hi); stroke-width: 3; }
+.cm-horse.off { display: none; }
+.cm-horse:focus, .cm-gz:focus { outline: none; }
+.cm-horse:focus-visible circle { stroke: var(--gold); stroke-width: 4; }
+.cm-label { pointer-events: none; }
+.cm-label.h { pointer-events: auto; cursor: pointer; }
+.cm-label rect { fill: rgba(20, 12, 36, 0.85); }
+.cm-label text { font: 800 11px var(--font); fill: var(--ink); }
+.cm-label.on rect { fill: var(--purple2); }
+.cm-label.t text { fill: var(--gold); }
+.cm-label.r text { fill: var(--cream); }
+.cm-gizmo { position: absolute; top: 6px; right: 6px; width: 88px; height: 88px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cm-gz-bg { fill: rgba(62, 40, 102, 0.55); }
+.cm-gizmo:hover .cm-gz-bg { fill: rgba(62, 40, 102, 0.9); }
+.cm-gz text { font: 900 11px var(--font); fill: #1b1230; pointer-events: none; }
+.cm-gz:focus-visible circle:nth-child(2) { stroke: var(--gold); stroke-width: 3; }
+.cm-tip { position: absolute; pointer-events: none; background: #2d1d4d; border: 1px solid var(--purple); border-radius: var(--r-sm); padding: 6px 9px; font-size: 12px; line-height: 1.45; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-variant-numeric: tabular-nums; }
+.cm-tip-h { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.cm-tip-t { color: var(--gold); font-size: 11px; }
+.cm-tip-x { color: var(--cream); font-weight: 800; }
+.cm-zoom { position: absolute; right: 6px; bottom: 6px; display: grid; gap: 4px; }
+.cm-foot { padding: 8px 10px; display: grid; gap: 5px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.cm-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.cm-pair .btn { margin-left: auto; }
+.cm-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cm-foot .good { color: var(--ok); }

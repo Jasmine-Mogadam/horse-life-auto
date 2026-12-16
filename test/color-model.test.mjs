@@ -62,10 +62,8 @@ test("predict: distribution sorted, sums to 1, parents included with flat chance
 test("model reproduces the wiki screenshots' most likely result", () => {
   // Nebula+ButterflyPea -> Violet, Aetherion, Celestial ; Bubblegum+Buttermilk -> Pearl, Pink, Tulip
   assert.equal(predict("Nebula", "ButterflyPea", palette)[0].color, "Violet");
-  // ranks 2-3 are a near-tie (Pink vs Tulip); check rank 1 and the top-3 set
   const bb = rankColors("Bubblegum", "Buttermilk", palette).slice(0, 3).map((r) => r.color);
-  assert.equal(bb[0], "Pearl");
-  assert.deepEqual([...bb].sort(), ["Pearl", "Pink", "Tulip"]);
+  assert.deepEqual(bb, ["Pearl", "Pink", "Tulip"]);
 });
 
 function slotScore(rows) {
@@ -79,13 +77,13 @@ function slotScore(rows) {
   return { s5, s3 };
 }
 
-test("in-game tool batches 01-03 (32 pairs x 5 ranked outcomes)", () => {
+test("in-game tool batches 01-04 (43 pairs x 5 ranked outcomes)", () => {
   assert.equal(batch1.length, 12);
   assert.equal(batch2.length, 10);
   assert.equal(batch3.length, 10);
   const { s5, s3 } = slotScore(batches);
-  assert.ok(s5 >= 110, `observed in predicted 5: ${s5}/160`);
-  assert.ok(s3 >= 62, `top-3 set hits: ${s3}/96`);
+  assert.ok(s5 >= 205, `observed in predicted 5: ${s5}/215`);
+  assert.ok(s3 >= 122, `top-3 set hits: ${s3}/129`);
   // the mix is symmetric (batch-03: Navy + Evergreen == Evergreen + Navy)
   assert.deepEqual(toolList("Navy", "Evergreen", palette), toolList("Evergreen", "Navy", palette));
   // identical parents: parent is rank 1 and the 5-color set is (mostly) reproduced
@@ -101,34 +99,9 @@ test("in-game tool batches 01-03 (32 pairs x 5 ranked outcomes)", () => {
   for (const o of batches) for (const n of o.results) assert.ok(!getParams().nonBreedable.includes(n), n);
 });
 
-test("quad model: all four tool batches, mauve vs grey, and the old blend rule as a floor", () => {
-  const batch4 = observations.filter((o) => o.origin === "batch-04");
-  assert.equal(batch4.length, 11);
-  const { s5, s3 } = slotScore(batches);
-  assert.ok(s5 >= 180, `observed in predicted 5 (batches 1-4): ${s5}/215`);
-  assert.ok(s3 >= 100, `top-3 set hits (batches 1-4): ${s3}/129`);
-  // the mauve rows go mauve and the grey rows stay grey
-  for (const [a, b] of [["Cyan", "Ruby"], ["Sun", "Iris"], ["Butter", "Iris"]])
-    assert.ok(toolList(a, b, palette).slice(0, 3).includes("Thistle") || toolList(a, b, palette).slice(0, 3).includes("Violet"), `${a}+${b}`);
-  for (const [a, b] of [["Iris", "Lime"], ["Sun", "Navy"]]) {
-    const t = toolList(a, b, palette);
-    assert.ok(["Algae", "Pewter", "Ash"].every((x) => t.includes(x)), `${a}+${b}: ${t}`);
-  }
-  // the quad rule must beat the previous shipped rule on the tool rows
-  const old = { mix: "blend", p: 0.35, alpha: 0.2, pv: 0.25, q: 0.75 };
-  let o5 = 0;
-  for (const o of batches) {
-    const t = toolList(o.p1, o.p2, palette, { params: old });
-    o5 += o.results.filter((x) => t.includes(x)).length;
-  }
-  assert.ok(s5 > o5 + 15, `quad ${s5} vs blend ${o5}`);
-  // symmetric
-  assert.deepEqual(toolList("Cyan", "Ruby", palette), toolList("Ruby", "Cyan", palette));
-});
-
 test("model beats the plain RGB-mean baseline on every data set", () => {
   const rgb = { mix: "pow", p: 1, q: 1, w: [1, 1, 1], nonBreedable: [] };
-  for (const [name, set, floor] of [["ordered (legacy+wiki)", ordered, 0.72], ["sheet updated", sheetUpdated, 0.68]]) {
+  for (const [name, set, floor] of [["ordered (legacy+wiki)", ordered, 0.72], ["sheet updated", sheetUpdated, 0.88]]) {
     const m = evaluate(set, palette);
     const base = evaluate(set, palette, rgb);
     assert.ok(m.rate >= floor, `${name}: top-3 hit ${m.rate.toFixed(3)} < ${floor}`);

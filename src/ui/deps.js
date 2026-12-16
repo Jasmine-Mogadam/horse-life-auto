@@ -186,6 +186,14 @@ export function predict(p1, p2, _palette, opts) {
   return r;
 }
 
+/** Up to 5 result colors for a parent pair, most likely first (what the in-game tool lists). */
+export function toolResults(p1, p2) {
+  if (modelMod?.toolList) {
+    try { return modelMod.toolList(p1, p2, palette); } catch (e) { warnOnce("color-model.toolList", e); }
+  }
+  return predict(p1, p2).slice(0, 5).map((r) => r.color);
+}
+
 /** Refit the learned model from observations (no-op with the stub). Returns params or null. */
 export function fitModel(observations) {
   predictCache.clear();

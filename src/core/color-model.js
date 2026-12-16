@@ -4,32 +4,21 @@
 //   exactly 5 ranked outcomes, then the two parents. With identical parents the parent is rank 1.
 //   Players only ever get ranks 1-3 in practice; ranks 4-5 are "statistically impossible"; parents have a flat chance.
 //
-// Current best model, mix "quad" (research/cloud-log.md, research/cloud_final.py):
-//   1. Mix point, computed in the metric's own space u = x^Q (Q = mixQ = 0.7, per channel):
-//        u, v = parents^Q;  d = u - v
-//        t_c^Q = (u_c + v_c) / 2 + sum_k K[k][c] * f_k,   f = (dR^2, dG^2, dB^2, dR*dG, dG*dB, dR*dB)
-//      That is the mean in x^0.7 space plus a second-order, cross-channel term that depends only on how the
-//      parents differ. K is fitted by least squares to the inferred mix points (tool rows + sheet pairs).
-//      The diagonal terms act like a dark-biased power mean. The main cross terms (dR*dG on R, dG*dB on B) push
-//      R/B up and G down when G moves against R or B. That is why Cyan+Ruby, Sun+Iris and Butter+Iris land
-//      on mauve, while Iris+Lime and Sun+Navy (G moving with R, and darker) stay grey.
-//      Leave-one-batch-out CV on the 46 tool rows: 191/230 slots in the predicted 5, 109/138 top-3 set.
-//      The previous "blend" model scored about 73% / 70%. This is an empirical fit, not the game's literal code.
-//   2. Rank every palette color by a weighted distance in x^q space (q = 0.7, weights R 1, G 3, B 1).
-//      LP check (research/cloud_metric_lp.py): this metric has an exact mix point for 40 of the 46 tool rows in
-//      order (43 as a set), clearly better than any other metric tried.
-//      Parents are ordinary candidates in the ranking (batch-02: Surf + Canopy ranks both parents 1-2).
-//   3. Ranks 1..k (k = 5) get topWeights (heavily concentrated on 1-3); each parent gets a flat parentP.
-// The older rules are still available: mix "blend" (0.8 x power mean + 0.2 x HSV vector point) and "pow".
+// The rule (evidence: research/oklab-finding.md, research/oklab_check.py). No tuned numbers:
+//   1. Convert each parent to OKLab, but feed the raw 0..1 sRGB channels in (the usual gamma decode is skipped).
+//   2. Mix point = plain average of the two parents.
+//   3. Rank every palette color by plain Euclidean distance to that point. Parents are ordinary candidates.
+//   4. Ranks 1..k (k = 5) get topWeights (heavily concentrated on 1-3); each parent gets a flat parentP.
+// topWeights and parentP are still guesses: the tool shows order, not percentages.
+// Known gap: near-ties sometimes come out in a different order than in the game.
+// The older fitted mixes ("pow", "blend") are kept for comparison.
 
 /** @typedef {import("./schema.js").Color} Color */
 /** @typedef {import("./schema.js").ColorObservation} ColorObservation */
 
 /**
  * @typedef {Object} ModelParams
- * @property {"quad"|"pow"|"blend"} mix  mixing rule ("quad" = x^mixQ mean + quadratic difference term K)
- * @property {number} [mixQ]      exponent of the space the "quad" rule mixes in
- * @property {number[][]} [K]     "quad" coefficients: 6 rows (dR^2, dG^2, dB^2, dRdG, dGdB, dRdB) x 3 cols (R, G, B)
+ * @property {"oklab"|"pow"|"blend"} mix  mixing rule ("oklab" = the game's rule; p, alpha, sgain, pv, sat, q, w only affect the older two)
  * @property {number} p             power-mean exponent used to mix the parents (1 = plain RGB mean)
  * @property {number} alpha         weight of the HSV-vector point in the blend (0 = pure power mean)
  * @property {number} sgain         multiplier on the vector-averaged saturation
@@ -45,24 +34,13 @@
 
 /** @type {ModelParams} */
 export const DEFAULT_PARAMS = Object.freeze({
-  mix: "quad",
-  mixQ: 0.7,
-  // research/cloud_final.py (tool rows w=5, sheet-updated w=2, sheet-outdated w=0.5; ridge 1e-2)
-  K: [
-    [-0.000226078, 0.000337469, -0.000173239],
-    [0.000501078, -0.00151307, 0.00137373],
-    [0.000289324, 0.000391126, -0.000712873],
-    [-0.00348348, -0.000846193, 0.000768846],
-    [0.000819873, -0.000671546, -0.00234929],
-    [-0.00172956, -0.000223881, -0.00104035],
-  ],
-  // parameters of the older "blend" / "pow" rules (unused by "quad")
+  mix: "oklab",
   p: 0.35,
   alpha: 0.2,
   sgain: 1,
   pv: 0.25,
   sat: 0,
-  q: 0.7,
+  q: 0.75,
   w: [1, 3, 1],
   k: 5,
   topWeights: [0.45, 0.3, 0.2, 0.03, 0.02],
@@ -75,13 +53,7 @@ export const DEFAULT_PARAMS = Object.freeze({
 let params = cloneParams(DEFAULT_PARAMS);
 
 function cloneParams(p) {
-  return {
-    ...p,
-    w: [...p.w],
-    topWeights: [...p.topWeights],
-    nonBreedable: [...(p.nonBreedable || [])],
-    K: (p.K || DEFAULT_PARAMS.K).map((r) => [...r]),
-  };
+  return { ...p, w: [...p.w], topWeights: [...p.topWeights], nonBreedable: [...(p.nonBreedable || [])] };
 }
 
 export function setParams(next) {
@@ -110,7 +82,9 @@ function prep(palette) {
       hsv[i * 3 + 1] = s;
       hsv[i * 3 + 2] = v;
     });
-    c = { byName, rgb, hsv, pow: new Map() };
+    const ok = new Float64Array(palette.length * 3);
+    palette.forEach((col, i) => ok.set(rawOklab(col.rgb), i * 3));
+    c = { byName, rgb, hsv, ok, pow: new Map() };
     prepCache.set(palette, c);
   }
   return c;
@@ -126,6 +100,21 @@ function powTable(c, q) {
 function lookup(c, name) {
   const i = c.byName.get(norm(name));
   return i === undefined ? -1 : i;
+}
+
+/** OKLab of an RGB color (0..255) WITHOUT the sRGB gamma decode, which is what the game appears to do. */
+export function rawOklab([r, g, b]) {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const l = Math.cbrt(0.4122214708 * r + 0.5363069944 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995058 * g + 0.1073969864 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.281710443 * g + 0.6299871528 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
 }
 
 export function rgbToHsv(r, g, b) {
@@ -156,7 +145,6 @@ export function hsvToRgb(h, s, v) {
 
 /** Mix point (RGB, 0..255) for two palette indices. */
 function mixTarget(c, a, b, P) {
-  if (P.mix === "quad") return quadMix(c, a, b, P);
   const pm = [0, 0, 0];
   for (let ch = 0; ch < 3; ch++) {
     const x = c.rgb[a * 3 + ch];
@@ -179,23 +167,6 @@ function mixTarget(c, a, b, P) {
   return satBoost(pm.map((x, ch) => Math.max(0.5, alpha * hs[ch] + (1 - alpha) * x)), P.sat);
 }
 
-/** "quad" rule: mean in x^Q space plus a quadratic form of the parents' difference (see the header). */
-function quadMix(c, a, b, P) {
-  const Q = P.mixQ ?? 0.7;
-  const K = P.K || DEFAULT_PARAMS.K;
-  const u = [0, 1, 2].map((ch) => c.rgb[a * 3 + ch] ** Q);
-  const v = [0, 1, 2].map((ch) => c.rgb[b * 3 + ch] ** Q);
-  const d = u.map((x, ch) => x - v[ch]);
-  const f = [d[0] * d[0], d[1] * d[1], d[2] * d[2], d[0] * d[1], d[1] * d[2], d[0] * d[2]];
-  const lo = 0.5 ** Q;
-  const hi = 255 ** Q;
-  return [0, 1, 2].map((ch) => {
-    let t = (u[ch] + v[ch]) / 2;
-    for (let k = 0; k < 6; k++) t += K[k][ch] * f[k];
-    return Math.min(hi, Math.max(lo, t)) ** (1 / Q);
-  });
-}
-
 function satBoost(t, sat) {
   if (!sat) return t;
   const g = (t[0] + t[1] + t[2]) / 3;
@@ -215,20 +186,30 @@ export function rankColors(p1Name, p2Name, palette, opts = {}) {
   return rankIdx(c, a, b, P, palette);
 }
 
-function rankIdx(c, a, b, P, palette, excludedSet) {
-  const t = mixTarget(c, a, b, P);
-  const tq = t.map((v) => v ** P.q);
-  const X = powTable(c, P.q);
+/** limit: only return the best `limit` colors (much faster than sorting the whole palette). */
+function rankIdx(c, a, b, P, palette, excludedSet, limit = Infinity) {
+  const oklab = P.mix === "oklab";
+  const X = oklab ? c.ok : powTable(c, P.q);
+  const t = oklab ? null : mixTarget(c, a, b, P);
+  const t0 = oklab ? (X[a * 3] + X[b * 3]) / 2 : t[0] ** P.q;
+  const t1 = oklab ? (X[a * 3 + 1] + X[b * 3 + 1]) / 2 : t[1] ** P.q;
+  const t2 = oklab ? (X[a * 3 + 2] + X[b * 3 + 2]) / 2 : t[2] ** P.q;
+  const [w0, w1, w2] = oklab ? [1, 1, 1] : P.w;
   const ex = excludedSet || new Set((P.nonBreedable || []).map(norm));
+  const order = (x, y) => x.d - y.d || x.index - y.index;
   const out = [];
   for (let i = 0; i < palette.length; i++) {
-    if (i !== a && i !== b && ex.size && ex.has(norm(palette[i].name))) continue;
-    const d =
-      P.w[0] * (X[i * 3] - tq[0]) ** 2 + P.w[1] * (X[i * 3 + 1] - tq[1]) ** 2 + P.w[2] * (X[i * 3 + 2] - tq[2]) ** 2;
+    if (ex.size && i !== a && i !== b && ex.has(norm(palette[i].name))) continue;
+    const d0 = X[i * 3] - t0, d1 = X[i * 3 + 1] - t1, d2 = X[i * 3 + 2] - t2;
+    const d = w0 * d0 * d0 + w1 * d1 * d1 + w2 * d2 * d2;
+    if (out.length >= limit) {
+      if (d >= out[out.length - 1].d) continue; // ties keep the lower index, as in the full sort
+      out.pop();
+    }
     out.push({ color: palette[i].name, index: i, d });
+    if (limit !== Infinity) out.sort(order);
   }
-  out.sort((x, y) => x.d - y.d || x.index - y.index);
-  return out;
+  return limit === Infinity ? out.sort(order) : out;
 }
 
 /** The tool's 5 ranked outcomes (parents only if they rank inside the 5), as color names. */
@@ -253,9 +234,8 @@ export function predict(p1Name, p2Name, palette, opts = {}) {
     const known = [a, b].filter((i) => i >= 0).map((i) => palette[i].name);
     return known.length ? [...new Set(known)].map((color, _, arr) => ({ color, p: 1 / arr.length, parent: true })) : [];
   }
-  const ranked = rankIdx(c, a, b, P, palette);
   const k = Math.max(1, P.k | 0);
-  const top = ranked.slice(0, k);
+  const top = rankIdx(c, a, b, P, palette, undefined, k);
   const tw = top.map((_, i) => P.topWeights[i] ?? 0);
   const twSum = tw.reduce((s, x) => s + x, 0) || 1;
   const parents = a === b ? [a] : [a, b];
@@ -319,11 +299,8 @@ export function evaluate(observations, palette, p = params) {
     const want = observedTop(o).map((x) => lookup(c, x)).filter((i) => i >= 0);
     const five = observedFive(o).map((x) => lookup(c, x)).filter((i) => i >= 0);
     if (!want.length && !five.length) continue;
-    const ranked = rankIdx(c, a, b, P, palette, ex);
-    // Sheet (foal) rows list the top 3 and usually leave the parents out, so parents are removed from the
-    // ranking before taking the first 3 (coordinator's protocol, research/cloud-log.md).
-    const pool = o.source === "foal" ? ranked.filter((r) => r.index !== a && r.index !== b) : ranked;
-    const top3 = new Set(pool.slice(0, 3).map((r) => r.index));
+    const ranked = rankIdx(c, a, b, P, palette, ex, Math.max(3, P.k));
+    const top3 = new Set(ranked.slice(0, 3).map((r) => r.index));
     const top5 = new Set(ranked.slice(0, P.k).map((r) => r.index));
     const w = o.source === "tool" ? o.weight ?? 5 : 1;
     for (const i of want) {
@@ -341,7 +318,8 @@ export function evaluate(observations, palette, p = params) {
 }
 
 /**
- * Refit params from observations (coordinate search over p, alpha, q, wR, wB with wG fixed at 3; parentP from foals).
+ * Refit params from observations. With mix "oklab" the color rule is fixed and only parentP is refit.
+ * Older mixes: (coordinate search over p, alpha, q, wR, wB with wG fixed at 3; parentP from foals).
  * Doesn't call setParams: the caller decides.
  * @param {ColorObservation[]} observations
  * @param {Color[]} palette
@@ -359,7 +337,7 @@ export function fit(observations, palette, opts = {}) {
 
   let best = start;
   let bestScore = evaluate(obs, palette, best).score;
-  const steps = [
+  const steps = start.mix === "oklab" ? [] : [
     ["p", 0.05, 0.1, 1.2],
     ["alpha", 0.1, 0, 1],
     ["sat", 0.1, -0.5, 1.5],
